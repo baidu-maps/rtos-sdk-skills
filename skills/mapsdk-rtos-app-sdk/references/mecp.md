@@ -15,7 +15,7 @@
 
 | 契约 | mecp 是否必需 |
 |------|------|
-| `common/platform_adapter.h`：`bd_map_malloc/realloc/free`、`bd_map_cjson_malloc/free`、`bd_map_get_current_task_id`、`bd_map_log` | 必需 |
+| `common/platform_adapter.h`：`bd_map_malloc/realloc/free`、`bd_map_get_current_task_id`、`bd_map_log` | 必需 |
 | `common/base/MapClockImpl.h`、`MapFileImpl.h`、`MapFileUtilImpl.h` | 必需 |
 | `common/base/Map{Thread,Mutex,Semaphore,Event,Timer,MsgQueue}Impl.h` | 仅地图 / 导航等模块需要，mecp-only 可不实现 |
 | `common/device/DevicePlatformUtil.h`，`getDeviceId` 必须返回有效值 | 必需（鉴权用） |

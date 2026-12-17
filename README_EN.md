@@ -1,103 +1,101 @@
-# Workspace
+# Baidu Map RTOS Skills
 
 [中文](README.md)
 
-This repository provides an AI Coding Agent Skill `mapsdk-rtos-app-sdk` for **Baidu Map RTOS SDK (mapsdk-rtos)**, helping developers efficiently integrate **and port** RTOS map applications within intelligent coding tools (e.g. Cursor, Claude Code): deliverable structure, public API header tree, platform porting contract, initialization and authentication, Canvas adapters, map component control, overlay drawing, search and route planning, offline maps, navigation, and scene recognition (mecp).
+This repository provides AI Coding Agent Skills for the **Baidu Map RTOS SDK (mapsdk-rtos)**. The original `mapsdk-rtos-app-sdk` covered both integration development and troubleshooting; these responsibilities are now split into two focused Skills that can be used together.
 
-## Skill Capabilities
+## Skills
 
-- **Initialization and authentication** — License authentication, base configuration, package name/cache path/version info, initialization order, threading model, and integration checklist
-- **Platform porting contract and Canvas adapter** — C platform contract `bd_map_*`, C++ adapter classes `*Impl`, platform util free functions, network contract `BNetwork_*`, Canvas contract (71 methods), and `ImageProvider`
-- **Minimal adapter skeleton** — An empty implementation skeleton that compiles and links out of the box (6 files, every function to implement, a self-check list, and the replace-order from skeleton to working)
-- **Map component control** — `MapViewApi` setup, lifecycle, map state control, render requests, and touch events (static methods + `MapViewHandle`, multi-instance support)
-- **Overlay drawing** — Markers, polylines, point lists / GeoJSON, style setup, visibility control, and layer updates
-- **Search and route planning** — POI search, reverse geocoding, walking/driving route planning, and route tile preloading
-- **Offline maps** — Version requests, downloadable city list, download status, and offline package management
-- **Navigation** — `NaviApi` setup, route result integration, navigation startup, and state callbacks
-- **Scene recognition (mecp)** — AOI scene recognition (airport / train station / mall / water etc.); data is downloaded online while recognition runs locally, as an independent module
+| Skill | Use case |
+| --- | --- |
+| [mapsdk-rtos-app-sdk](skills/mapsdk-rtos-app-sdk/) | RTOS map application integration, platform porting, and API development |
+| [mapsdk-rtos-app-debug](skills/mapsdk-rtos-app-debug/) | Build, link, runtime-log, and map behavior troubleshooting |
 
-This Skill applies to RTOS map application development that integrates public `*_api.h` headers under `includes/` and implements the `common/` platform porting contract. **All input coordinates must be GCJ02**; other coordinate systems (e.g. device GNSS WGS84) must be converted on the application side first.
+### mapsdk-rtos-app-sdk: application integration and platform porting
+
+Helps application developers use the SDK deliverables to build map applications and adapt them to their platform. It covers:
+
+- Coordinated use of the public APIs under `includes/`, platform porting contracts under `common/`, and `libmapsdk.a`
+- License authentication, initialization order, threading model, and a minimal compilable adapter skeleton
+- Canvas, image, network, and platform-interface adapters
+- Map control, multiple instances, overlays, search, route planning, offline maps, and navigation
+- Scene recognition (mecp), traffic lights, and route-free cruise capabilities
+
+Use this Skill for integration rules and API usage. For specific build, link, or runtime failures, use `mapsdk-rtos-app-debug`.
+
+### mapsdk-rtos-app-debug: SDK integration troubleshooting
+
+Helps diagnose issues in applications that have already integrated the SDK:
+
+- **Compile and link** — toolchain and `.a` compatibility, header search paths, undefined symbols, duplicate definitions, and related errors
+- **Runtime** — use SDK logs to investigate blank maps, missing markers or text, shifted coordinates, missing search callbacks, navigation that does not advance, offline packages not taking effect, crashes, and other symptoms
+
+For build issues, provide the first error and the compiler and architecture flags. For runtime issues, provide complete, untruncated DEBUG logs starting from `BaseApi::SetPackageName`.
 
 ## Requirements
 
 - **Platform**: RTOS / desktop simulator (rtos-map-simulator)
 - **Language**: C / C++
-- **SDK**: mapsdk-rtos (deliverables: `includes/` 54 public headers, `common/` platform porting contract, `libmapsdk.a`)
-- **Core APIs**: `MapViewApi`, `AuthLicenseApi`, `SearchApi`, `NaviApi`, `MapOfflineApi`, `BaseApi`, mecp C API (`rtos_mecp.h`)
-- **Integration**: Public headers under `includes/` plus the `common/` platform porting contract (`bd_map_*` / `*Impl` / platform util / `BNetwork_*` / Canvas / ImageProvider)
+- **SDK**: mapsdk-rtos
+- **Core capabilities**: maps, search, navigation, offline maps, and mecp scene recognition
+
+These Skills are intended for RTOS map application development using the public APIs under `includes/` and implementing the platform porting contracts under `common/`. **Input coordinates must be GCJ02**; convert WGS84 and other coordinate systems in the application first.
 
 ## Directory structure
 
 ```
-rtos-sdk-skills/
-├── README.md                         # Chinese README
-├── README_EN.md                      # This file (English)
-├── SKILL.md                          # Skill definition (mapsdk-rtos-app-sdk)
-└── references/
-    ├── init-auth.md                  # Initialization order, threading model, integration checklist, log keywords
-    ├── adapter-skeleton.md           # Minimal compilable adapter skeleton
-    ├── adapter-build.md              # Platform porting contract and Canvas adapter implementation
-    ├── overlay-map-control.md        # Map state control, overlays, touch, route tiles, multi-instance
-    ├── search-navi-offline.md        # Search, navigation, and offline maps
-    ├── mecp.md                       # Scene recognition (independent module)
-    └── demo.md                       # End-to-end runnable examples
+rtos-skills/
+├── README.md
+├── README_EN.md
+├── CHANGELOG.md
+└── skills/
+    ├── mapsdk-rtos-app-sdk/
+    │   ├── SKILL.md
+    │   └── references/       # Integration, porting, APIs, and examples
+    └── mapsdk-rtos-app-debug/
+        ├── SKILL.md
+        └── references/       # Compile/link errors and runtime-log troubleshooting
 ```
 
 ## How to use
 
-### 1. Clone this repository
+After cloning the repository, link or copy each Skill directory to your AI assistant's Skills directory. Registering both is recommended to cover integration and subsequent troubleshooting:
 
 ```bash
 git clone https://github.com/baidu-maps/rtos-sdk-skills.git
 cd rtos-sdk-skills
 ```
 
-### 2. Download from Release (optional)
-
-You can also download the `rtos-sdk-skills.zip` asset from [Releases](https://github.com/baidu-maps/rtos-sdk-skills/releases) and extract it:
-
-```bash
-unzip rtos-sdk-skills.zip
-cd rtos-sdk-skills
-```
-
-### 3. Register the Skill with your AI assistant
-
-Link or copy this repository folder to your environment’s skills directory so the AI can load these docs during conversations.
-
 **Claude Code (local)**
 
-- Skills directory is usually: `~/.claude/skills/`
-- Register (symlink, recommended):
-  ```bash
-  ln -sfn "$(pwd)" ~/.claude/skills/mapsdk-rtos-app-sdk
-  ```
-- Or copy this repository folder into `~/.claude/skills/mapsdk-rtos-app-sdk`.
+```bash
+ln -sfn "$(pwd)/skills/mapsdk-rtos-app-sdk" ~/.claude/skills/mapsdk-rtos-app-sdk
+ln -sfn "$(pwd)/skills/mapsdk-rtos-app-debug" ~/.claude/skills/mapsdk-rtos-app-debug
+```
 
 **Cursor**
 
-- Skills directory is usually: `~/.cursor/skills-cursor/`
-- Register (symlink, recommended):
-  ```bash
-  ln -sfn "$(pwd)" ~/.cursor/skills-cursor/mapsdk-rtos-app-sdk
-  ```
-- Or copy this repository folder into `~/.cursor/skills-cursor/mapsdk-rtos-app-sdk`.
+```bash
+ln -sfn "$(pwd)/skills/mapsdk-rtos-app-sdk" ~/.cursor/skills-cursor/mapsdk-rtos-app-sdk
+ln -sfn "$(pwd)/skills/mapsdk-rtos-app-debug" ~/.cursor/skills-cursor/mapsdk-rtos-app-debug
+```
 
-### 4. Use in conversation
-
-In a client that supports Skills, when your question involves keywords like “RTOS map SDK”, “mapsdk-rtos”, “port to RTOS”, “MapViewApi”, “AuthLicenseApi”, “SearchApi”, “NaviApi”, “MapOfflineApi”, “BaseApi / coordinate conversion”, “Canvas adapter”, “platform porting contract / common”, “bd_map_* / BNetwork_*”, “WGS84 / GCJ02”, “mecp / scene recognition”, “RTOS overlays”, “RTOS navigation”, “RTOS offline maps”, or “multi-instance map”, the assistant will prefer this repository’s docs and give answers and code that are aligned with Baidu Map RTOS SDK and are compilable, linkable, and portable.
+Use `mapsdk-rtos-app-sdk` for integration, porting, and API-development questions; use `mapsdk-rtos-app-debug` for compile, link, and runtime failures.
 
 ## References
 
-- [SKILL.md](SKILL.md) — Skill trigger guidance, deliverables, compile / `-I` roots, input coordinate system, global hard rules, and quick symptom lookup
-- [references/init-auth.md](references/init-auth.md) — Initialization order, threading model, integration checklist, and log keywords
-- [references/adapter-skeleton.md](references/adapter-skeleton.md) — Minimal compilable adapter skeleton: 6 files, every function to implement, a self-check list, and the replace-order from skeleton to working
-- [references/adapter-build.md](references/adapter-build.md) — Platform porting contract: `bd_map_*`, `*Impl`, platform util, `BNetwork_*`, Canvas (71 methods), and images; `.a` / target environment matching
-- [references/overlay-map-control.md](references/overlay-map-control.md) — Map state, markers, polylines, touch, images, route tiles, and multi-instance
-- [references/search-navi-offline.md](references/search-navi-offline.md) — Search, navigation, and offline maps
-- [references/mecp.md](references/mecp.md) — Scene recognition (independent module)
-- [references/demo.md](references/demo.md) — End-to-end runnable examples
+- [mapsdk-rtos-app-sdk/SKILL.md](skills/mapsdk-rtos-app-sdk/SKILL.md) — Prerequisites, deliverables, build rules, coordinate system, and global requirements
+- [adapter-skeleton.md](skills/mapsdk-rtos-app-sdk/references/adapter-skeleton.md) — Minimal compilable adapter skeleton
+- [adapter-build.md](skills/mapsdk-rtos-app-sdk/references/adapter-build.md) — Platform porting contracts and Canvas adapter
+- [init-auth.md](skills/mapsdk-rtos-app-sdk/references/init-auth.md) — Initialization, authentication, and threading model
+- [overlay-map-control.md](skills/mapsdk-rtos-app-sdk/references/overlay-map-control.md) — Map state, overlays, touch, and multiple instances
+- [search-navi-offline.md](skills/mapsdk-rtos-app-sdk/references/search-navi-offline.md) — Search, navigation, and offline maps
+- [mecp.md](skills/mapsdk-rtos-app-sdk/references/mecp.md) — Scene recognition
+- [demo.md](skills/mapsdk-rtos-app-sdk/references/demo.md) — Runnable examples
+- [mapsdk-rtos-app-debug/SKILL.md](skills/mapsdk-rtos-app-debug/SKILL.md) — Troubleshooting entry point and required diagnostic information
+- [build-errors.md](skills/mapsdk-rtos-app-debug/references/build-errors.md) — Compile and link errors
+- [runtime-logs.md](skills/mapsdk-rtos-app-debug/references/runtime-logs.md) — Runtime logs and symptoms
 
 ## License
 
-This project is an internal Baidu project for authorized use only.
+This is an internal Baidu project for authorized use only.

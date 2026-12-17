@@ -1,7 +1,7 @@
 # 可照抄的示例集
 
 - 头文件按 `<模块>/*_api.h` 前缀包含，`includes/` 与 `common/` 各自连同全部子目录作为 `-I` 根，见 [SKILL.md § 编译](../SKILL.md)；示例中的经纬度都是 **GCJ02**，WGS84 输入必须先转换，见 [SKILL.md § 输入坐标系](../SKILL.md)。
-- `MapCanvasImpl` 指**你自己实现的** Canvas 类：命名空间 `baidu::rtos_map::view`，继承 `CanvasContextCommonInterface`，71 个纯虚函数全部定义，见 [adapter-build.md § 5](adapter-build.md)。
+- `MapCanvasImpl` 指**你自己实现的** Canvas 类：命名空间 `baidu::rtos_map::view`，继承 `CanvasContextCommonInterface`，67 个纯虚函数全部定义，见 [adapter-build.md § 5](adapter-build.md)。
 
 ## main：初始化全流程
 
@@ -30,7 +30,7 @@ int main() {
     BaseApi::GetInstance()->SetPackageName("your_package_name");
     AuthLicenseApi* authApi = AuthLicenseApi::GetInstance();   authApi->SetAk("your_ak");
     authApi->RequestLicense([authApi](license::LicenseErrorCode code) {
-        if (code != license::LicenseErrorCode::NO_ERROR) { return; }
+        if (code != license::LicenseErrorCode::NO_ERROR && !authApi->CheckPermission()) { return; }  // 宽限期内仍可用
         authApi->Authenticate([](MapAuthErrorCode code) {
             if (code != MapAuthErrorCode::OK) { /* token 失败：网络类请求全失败 */ }
         });
@@ -51,6 +51,8 @@ static void RunMapStateAndOverlayDemo(MapViewHandle h) {
     MapViewApi::setCenterPoint(h, VDPOINT(116.404, 39.915));   // VDPOINT(经度, 纬度)
     MapViewApi::setZoom(h, 15.0f);
     MapViewApi::setRotationAngle(h, 30.0 * M_PI / 180.0);      // 弧度
+    MapViewApi::showScaleControl(h, true);                     // .a 不含比例尺时为空操作
+    MapViewApi::setScaleControlPosition(h, VDPOINT(16, 440));  // 画布左上角为原点
     const int layerId = MapViewApi::createLayer(h, LayerType::OVERLAYER, "demo_overlay_layer");
     const int markerId = MapViewApi::CreateMarker(h);
     MapViewApi::setMarkerPosition(h, markerId, VDPOINT(116.404, 39.915));
@@ -68,24 +70,20 @@ static void RunMapStateAndOverlayDemo(MapViewHandle h) {
 }
 ```
 
-`TOUCH_MOVE` 的 `touches` **至少放 2 个元素**（只放 1 个会越界读内存），把同一个 touch push 两次即可。
-
 ```cpp
-static void RunTouchDemo(MapViewHandle h) {
-    auto makeEvent = [](TouchEvent::Type type, float x, float y) {
+static void RunTouchDemo(MapViewHandle h, uint64_t nowMs) {
+    auto makeEvent = [](TouchEvent::Type type, float x, float y, uint64_t ts) {
         TouchEvent e;   e.type = type;
-        Touch p;        p.clientX = x;   p.clientY = y;
+        Touch p{};      p.clientX = x;   p.clientY = y;   p.timeStamp = ts;   // 毫秒
         e.touches.push_back(p);
-        if (type == TouchEvent::Type::TOUCH_MOVE) {
-            e.touches.push_back(p);        // MOVE 必须凑够 2 个元素
-        }
         e.changedTouches.push_back(p);
         return e;
     };
-    MapViewApi::OnTouchDown(h, makeEvent(TouchEvent::Type::TOUCH_START, 100, 100));
-    MapViewApi::OnTouchMove(h, makeEvent(TouchEvent::Type::TOUCH_MOVE, 180, 160));
-    MapViewApi::OnTouchUp(h, makeEvent(TouchEvent::Type::TOUCH_END, 220, 180));
+    MapViewApi::OnTouchDown(h, makeEvent(TouchEvent::Type::TOUCH_START, 100, 100, nowMs));
+    MapViewApi::OnTouchMove(h, makeEvent(TouchEvent::Type::TOUCH_MOVE, 180, 160, nowMs + 16));
+    MapViewApi::OnTouchUp(h, makeEvent(TouchEvent::Type::TOUCH_END, 220, 180, nowMs + 32));
 }
+
 ```
 
 ## POI 搜索与步行路线（RunSearchAndRoutePlanDemo）
@@ -126,7 +124,11 @@ static void RunOfflineDemo() {
     MapOfflineApi* api = MapOfflineApi::GetInstance();
     api->RegisterDownloadProgressCallback(                  // 必须注册
         [](const std::string& cityName, MapOfflineDownloadStatus status,
-           int progress, int64_t downloaded, int64_t total) { });
+           int progress, int64_t downloaded, int64_t total) {
+            if (status == MapOfflineDownloadStatus::Completed) {
+                MapViewApi::refreshLocalOfflineData(g_h);   // 新包立即生效，不用重启
+            }
+        });
     const int versionRc = api->RequestVersion([](const MapOfflineGetVersionCode& code) {
         if (code != MapOfflineGetVersionCode::Ok) { return; }
         MapOfflineApi* api = MapOfflineApi::GetInstance();
@@ -159,7 +161,7 @@ static void RunRouteTileDemo(MapViewHandle h) {
 
 ## 导航（RunNaviDemo）
 
-`SetNaviType` 必须在 `Init` 之后，`EnableTrackRecording(true)` 必须在 `StartNavi` 之前，每种回调只有一个槽位（重复注册是覆盖）。`Init` 首参是相对 `GetAppCachePath()` 的纯文件名（禁止绝对路径），第三参是 handle（默认 `kDefaultMapViewHandle`(1)，用别的 handle 必须显式传）。单位：`UpdateCompass` 弧度、`setDirection` 度、`setTime` 毫秒、`setSpeed` 米/秒。见 [search-navi-offline.md § 导航](search-navi-offline.md)。
+`SetNaviType` 必须在 `Init` 之后，`EnableTrackRecording(true)` 必须在 `StartNavi` 之前，每种回调只有一个槽位（重复注册是覆盖）。`Init` 首参是相对 `GetAppCachePath()` 的纯文件名（禁止绝对路径），**`Init` 不带 handle 参数**。可视化 opt-in：`InitNaviView(h, out)` 创建导航覆盖物并返回 id（`NaviOverlayHandles`），再用 `MapViewApi` 按 id 自定义样式（不调则不显示任何导航覆盖物）。单位：`UpdateCompass` 弧度、`setDirection` 度、`setTime` 毫秒、`setSpeed` 米/秒。见 [search-navi-offline.md § 导航](search-navi-offline.md)。
 
 ```cpp
 static void RunNaviDemo() {
@@ -174,13 +176,53 @@ static void RunNaviDemo() {
         navi->RegisterTrackCallback([](NaviType type, int stepIndex, const std::string& curLoc,
                                        const std::string& nextPoint, const std::string& routeInfo) { });
         navi->EnableTrackRecording(true);         // 须早于 StartNavi
-        navi->SetNaviType(NaviType::WALKING);    navi->StartNavi();   // SetNaviType 须在 Init 之后
-    }, kDefaultMapViewHandle);
+        navi->SetNaviType(NaviType::WALKING);     // SetNaviType 须在 Init 之后
+        // 可视化 opt-in：创建覆盖物拿 id，再用 MapViewApi 自定义样式（导航前或导航中均可）
+        NaviOverlayHandles overlays;
+        if (navi->InitNaviView(kDefaultMapViewHandle, overlays)) {
+            auto icon = std::make_shared<baidu::rtos_map::image::VImage>(
+                baidu::rtos_map::base::BaseApi::GetInstance()->GetAppCachePath() + "/nav_location.png", 74, 75);
+            MapViewApi::setMarkerVImage(kDefaultMapViewHandle, overlays.locationMarkerId, icon);
+            MapViewApi::setPolylineForwardColor(kDefaultMapViewHandle, overlays.polylineId,
+                                                baidu::rtos_map::VColor::fromHex("#20D99C"));   // 前方
+            MapViewApi::setPolylineBackwardColor(kDefaultMapViewHandle, overlays.polylineId,
+                                                 baidu::rtos_map::VColor::fromHex("#c1c1c1"));  // 已行驶
+        }
+        // 红绿灯（.a 含红绿灯功能）：灯态回调与图层可只用其一，StartNavi 后才开始请求
+        navi->RegisterTrafficLightCallback([](const std::vector<baidu::rtos_map::lamp::NextTrafficLight>& lights) {
+            // 仅导航；有灯时每秒一个元素，空列表表示没有灯
+        });
+        navi->InitLampView(kDefaultMapViewHandle);   // 全览时隐藏，ExitNavi 时移除
+        navi->setNaviViewMode(NavViewMode::FOLLOW);  // InitNaviView 后默认全览
+        navi->StartNavi();
+    });
     navi->UpdateCompass(45.0f * static_cast<float>(M_PI) / 180.0f);   // 弧度
     location::Location loc(39.915, 116.404);    // (纬度, 经度)
     loc.setTime(1234567890);   loc.setDirection(45.0);   loc.setSpeed(1.2);  // 毫秒 / 度 / 米每秒
     navi->UpdateLocation(loc);                  // 导航靠这里推进
-    navi->ExitNavi();                           // 复位导航类型，下一段要重新 SetNaviType
+    navi->ExitNavi();                           // 复位导航类型，下一段要重新 SetNaviType；overlays 内 id 与红绿灯图层随之失效
+}
+```
+
+## 红绿灯与无路线巡航（RunCruiseDemo）
+
+巡航与导航互斥：导航路线已加载时 `StartCruise` 返回 `false`，先 `ExitNavi`。`InitNaviView`（车标，默认 FOLLOW）、`InitLampView` 须在 `StartCruise` 成功之后，巡航时只画灯标。`.a` 开启巡航长连接时走超视距巡航长连接，未连上、断线、鉴权失败期间自动改用红绿灯 webapi；未开启时只用 webapi，状态回调不触发。见 [search-navi-offline.md § 红绿灯与无路线巡航](search-navi-offline.md)。
+
+```cpp
+static void RunCruiseDemo(MapViewHandle h) {
+    using namespace baidu::rtos_map::navi;
+    NaviApi* navi = NaviApi::GetInstance();
+    // 巡航不触发灯态回调；需要灯态请在导航中使用 RegisterTrafficLightCallback
+    navi->RegisterCruiseStateCallback([](CruiseState state, CruiseErrorCode code, const std::string& message) {
+        // FAILED（如 AUTH_FAILED）后不再重连，灯态继续由 webapi 驱动，直到 StopCruise
+    });
+    if (!navi->StartCruise()) { return; }       // 导航路线已加载时返回 false
+    NaviOverlayHandles overlays;
+    navi->InitNaviView(h, overlays);            // 车标，默认 FOLLOW；只有 locationMarkerId 有效
+    navi->InitLampView(h);                      // 巡航时始终显示，只画灯标
+    location::Location loc(39.915, 116.404);    // (纬度, 经度)，GCJ02
+    navi->UpdateLocation(loc);                  // 也可由平台定位经 CVLocation 推送
+    navi->StopCruise();                         // 断开长连接（状态回调 IDLE）、移除车标与灯标；不推送灯态列表；须在地图 Destroy 之前
 }
 ```
 

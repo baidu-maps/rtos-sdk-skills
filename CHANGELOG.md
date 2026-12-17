@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17
+### 变更
+- 将原 `mapsdk-rtos-app-sdk` 的职责拆分为两个 Skill：`mapsdk-rtos-app-sdk` 负责应用集成与平台移植，新增 `mapsdk-rtos-app-debug` 专门负责编译、链接和运行问题排查
+- 在 `mapsdk-rtos-app-sdk` 中补充排障 Skill 的入口，并明确两个 Skill 的适用场景与协作方式
+- 更新中英文 README，说明两个 Skill 的能力边界、目录结构、注册方式及参考文档
+
 ## 2026-09-24
 ### 变更
 - Skill 定位由"应用层集成开发助手"升级为"应用层集成**与移植规范**"，Skill 名由 `baidu-map-rtos-skills` 调整为 `mapsdk-rtos-app-sdk`
